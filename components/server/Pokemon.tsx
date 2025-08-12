@@ -2,9 +2,16 @@ import "server-only";
 
 import { Image, Text, View } from 'react-native';
 
+interface PokemonProps {
+  pokemonId: number;
+}
+
 // Server component
-export async function Pokemon() {
-  const res = await fetch('https://pokeapi.co/api/v2/pokemon/2');
+export async function Pokemon({ pokemonId }: PokemonProps) {
+  console.log("Fetching Pokemon with ID:", pokemonId);
+  const res = await fetch(`https://pokeapi.co/api/v2/pokemon/${pokemonId}`, {
+    cache: 'no-store',
+  });
   const json = await res.json();
   return (
     <View style={{ padding: 8, borderWidth: 1 }}>

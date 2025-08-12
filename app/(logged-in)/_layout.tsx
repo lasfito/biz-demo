@@ -34,9 +34,13 @@ export default function TabLayout() {
           name="index"
           options={{
             title: "Home",
-            tabBarIcon: ({ color }) => (
-              <IconSymbol size={28} name="house.fill" color={color} />
-            ),
+            tabBarIcon: ({ color }) => 
+            {
+console.log("color",color)
+              return(
+                <IconSymbol size={28} name="house.fill" color={color} />
+              )
+            },
           }}
         />
         <Tabs.Screen
@@ -52,6 +56,24 @@ export default function TabLayout() {
           name="different"
           options={{
             title: "different",
+            tabBarIcon: ({ color }) => (
+              <IconSymbol size={28} name="square.fill" color={color} />
+            ),
+          }}
+        />
+        <Tabs.Screen
+          name="webOnly"
+          options={{
+            title: "webOnly",
+            tabBarIcon: ({ color }) => (
+              <IconSymbol size={28} name="square.fill" color={color} />
+            ),
+          }}
+        />
+        <Tabs.Screen
+          name="nativeOnly"
+          options={{
+            title: "nativeOnly",
             tabBarIcon: ({ color }) => (
               <IconSymbol size={28} name="square.fill" color={color} />
             ),

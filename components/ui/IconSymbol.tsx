@@ -1,13 +1,23 @@
-import type { SFSymbol } from 'expo-symbols';
-import { SymbolView } from 'expo-symbols';
+import { Ionicons } from '@expo/vector-icons';
 import React from "react";
 
 interface IconSymbolProps {
-  name: SFSymbol;
+  name: string;
   size: number;
   color: string;
 }
 
+// Map SF Symbol names to Ionicons names
+const iconMap: Record<string, keyof typeof Ionicons.glyphMap> = {
+  'house.fill': 'home',
+  'paperplane.fill': 'paper-plane',
+  'square.fill': 'square',
+  'sidebar.left': 'menu',
+  'line.3.horizontal': 'menu',
+};
+
 export function IconSymbol({ name, size, color }: IconSymbolProps) {
-  return <SymbolView name={name} size={size} tintColor={color} />;
+  const iconName = iconMap[name] || 'help-circle';
+  
+  return <Ionicons name={iconName} size={size} color={color} />;
 }

@@ -1,18 +1,46 @@
+import { getAuthToken } from '@/actions/auth';
 import renderPokemon from '@/actions/render-pokemon';
 import Layout from '@/components/Layout';
-import { Suspense } from 'react';
-import { Text } from 'react-native';
+import { Suspense, useEffect, useState } from 'react';
+import { Text, View } from 'react-native';
 
 export default function ViewSame() {
+  const [jwt, setJwt] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        const token = await getAuthToken();
+        if (mounted) setJwt(token);
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+  
   return (
    <Layout>
-    <Suspense
-    fallback={<Text>Loading</Text>}
-    >
+    <View style={{ padding: 16 }}>
+      <Text style={{ fontSize: 18, fontWeight: 'bold', marginBottom: 16 }}>
+        Pokemon based on your role
+      </Text>
 
-{renderPokemon({jwt:"123"})}
+      {loading && <Text>Loading session...</Text>}
+      {!loading && !jwt && (
+        <Text>No session found. Please login.</Text>
+      )}
 
-    </Suspense>
+      {!loading && jwt && (
+        <Suspense fallback={<Text>Loading Pokemon...</Text>}>
+          {renderPokemon({ jwt })}
+        </Suspense>
+      )}
+    </View>
    </Layout>
   );
 }

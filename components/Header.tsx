@@ -10,8 +10,11 @@ export default function Header() {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? "light"];
 
+  // Check if we're on web using multiple methods
+  const isWeb = Platform.OS === "web";
+  
   // Only render on web
-  if (Platform.OS !== "web") {
+  if (!isWeb) {
     return null;
   }
 
