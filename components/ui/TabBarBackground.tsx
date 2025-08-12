@@ -1,6 +1,11 @@
-// This is a shim for web and Android where the tab bar is generally opaque.
-export default undefined;
+import { BlurView } from "expo-blur";
+import React from "react";
+import { Platform, StyleSheet } from "react-native";
 
-export function useBottomTabOverflow() {
-  return 0;
+export default function TabBarBackground() {
+  if (Platform.OS === "ios") {
+    return <BlurView intensity={80} style={StyleSheet.absoluteFill} />;
+  }
+  
+  return null;
 }
