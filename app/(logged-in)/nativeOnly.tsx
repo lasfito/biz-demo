@@ -169,33 +169,25 @@ export default function NativeOnly() {
 
   const openWithCustomTheme = (theme: 'light' | 'dark' | 'blue' | 'green') => {
     const themes = {
-      light: Platform.OS === 'ios' ? {
-        preferredBarTintColor: '#ffffff',
-        preferredControlTintColor: '#000000',
-      } : {
+      light: {
         toolbarColor: '#ffffff',
         controlsColor: '#000000',
+        secondaryToolbarColor: '#f0f0f0',
       },
-      dark: Platform.OS === 'ios' ? {
-        preferredBarTintColor: '#000000',
-        preferredControlTintColor: '#ffffff',
-      } : {
+      dark: {
         toolbarColor: '#000000',
         controlsColor: '#ffffff',
+        secondaryToolbarColor: '#333333',
       },
-      blue: Platform.OS === 'ios' ? {
-        preferredBarTintColor: '#2196f3',
-        preferredControlTintColor: '#ffffff',
-      } : {
+      blue: {
         toolbarColor: '#2196f3',
         controlsColor: '#ffffff',
+        secondaryToolbarColor: '#1976d2',
       },
-      green: Platform.OS === 'ios' ? {
-        preferredBarTintColor: '#4caf50',
-        preferredControlTintColor: '#ffffff',
-      } : {
+      green: {
         toolbarColor: '#4caf50',
         controlsColor: '#ffffff',
+        secondaryToolbarColor: '#388e3c',
       },
     };
 
