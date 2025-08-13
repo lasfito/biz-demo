@@ -1,4 +1,4 @@
-import { getAuthToken } from '@/actions/auth';
+import { getAuthToken } from '@/actions/auth-client';
 import { ThemedText } from '@/components/themed/ThemedText';
 import { ThemedView } from '@/components/themed/ThemedView';
 import { useAuth } from '@/contexts/AuthContext';

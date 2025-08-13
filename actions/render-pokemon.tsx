@@ -1,5 +1,11 @@
 "use server";
 import { Pokemon } from "@/components/server/Pokemon";
+import {
+  ServerMiddlewareChain,
+  createServerMiddlewareContext,
+  serverErrorTrackingMiddleware,
+  serverLoggingMiddleware,
+} from '@/middleware/server-middleware';
 
 interface JWTPayload {
   role?: string;
@@ -24,7 +30,7 @@ function decodeJWT(jwt: string): JWTPayload | null {
       const decodedPayload = Buffer.from(parts[0], 'base64').toString('utf-8');
       return JSON.parse(decodedPayload);
     } else {
-      console.log("Invalid token format (expected 2 or 3 parts)");
+      // Token format validation (server-side)
       return null;
     }
   } catch (error) {
@@ -34,16 +40,17 @@ function decodeJWT(jwt: string): JWTPayload | null {
 }
 
 export default async function renderPokemon({ jwt }: { jwt: string }) {  
-  console.log("jwt from client", jwt);
+  // JWT received from client (server-side processing)
 
   const payload = decodeJWT(jwt);
   const userRole = payload?.role || 'user';
 
-  console.log("User role:", userRole);
+  // User role determined (server-side processing)
 
   const pokemonId = userRole === 'admin' ? 150 : 25; // Mewtwo or Pikachu
   return <Pokemon key={`pk-${pokemonId}`} pokemonId={pokemonId} />;
 }
+
 
 // Helper server action for client components: returns only the pokemonId
 export async function getPokemonIdByToken({ jwt }: { jwt: string }): Promise<number> {
@@ -51,10 +58,61 @@ export async function getPokemonIdByToken({ jwt }: { jwt: string }): Promise<num
     const payload = decodeJWT(jwt);
     const userRole = payload?.role || 'user';
     const pokemonId = userRole === 'admin' ? 150 : 25;
-    console.log("getPokemonIdByToken → role:", userRole, "pokemonId:", pokemonId);
+    // Pokemon ID determined by user role (server-side processing)
     return pokemonId;
   } catch (e) {
     console.error("getPokemonIdByToken error:", e);
     return 25; // safe default
   }
 }
+
+/**
+ * Enhanced renderPokemon with server-safe middleware
+ */
+export async function renderPokemonWithMiddleware({ jwt }: { jwt: string }) {
+  try {
+    const chain = ServerMiddlewareChain.create<{ jwt: string }, JSX.Element>()
+      .use(serverLoggingMiddleware('renderPokemon', { level: 'info' }))
+      .use(serverErrorTrackingMiddleware('renderPokemon'));
+
+    const context = createServerMiddlewareContext({ jwt });
+    
+    const result = await chain.execute(context);
+    
+    if (result.success) {
+      return renderPokemon({ jwt });
+    }
+    
+    console.error('Middleware validation failed:', result.error);
+    return <Pokemon key={`pk-error`} pokemonId={25} />; // fallback to Pikachu
+  } catch (error) {
+    console.error('Error rendering Pokemon with middleware:', error);
+    return <Pokemon key={`pk-error`} pokemonId={25} />;
+  }
+}
+
+/**
+ * Enhanced getPokemonIdByToken with server-safe middleware
+ */
+export async function getPokemonIdByTokenWithMiddleware({ jwt }: { jwt: string }): Promise<number> {
+  try {
+    const chain = ServerMiddlewareChain.create<{ jwt: string }, number>()
+      .use(serverLoggingMiddleware('getPokemonId', { level: 'debug' }))
+      .use(serverErrorTrackingMiddleware('getPokemonId'));
+
+    const context = createServerMiddlewareContext({ jwt });
+    
+    const result = await chain.execute(context);
+    
+    if (result.success) {
+      return getPokemonIdByToken({ jwt });
+    }
+    
+    console.error('Middleware validation failed:', result.error);
+    return 25; // safe default
+  } catch (error) {
+    console.error('Error getting Pokemon ID with middleware:', error);
+    return 25; // safe default
+  }
+}
+

@@ -7,7 +7,7 @@ import {
   type LoginResponse,
   type SignupResponse,
   type User
-} from '@/actions/auth';
+} from '@/actions/auth-client';
 import LoadingScreen from '@/components/LoadingScreen';
 import { router } from 'expo-router';
 import React, { createContext, ReactNode, useContext, useEffect, useState } from 'react';
@@ -43,36 +43,36 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const [isInitialized, setIsInitialized] = useState(false);
 
   useEffect(() => {
-    console.log('AuthProvider: Starting auth check...');
+    /* console.log('AuthProvider: Starting auth check...'); */
     checkAuth();
   }, []);
 
   const checkAuth = async () => {
     try {
-      console.log('AuthProvider: Setting loading to true');
+      /* console.log('AuthProvider: Setting loading to true'); */
       setIsLoading(true);
       
-      console.log('AuthProvider: Checking if authenticated...');
+      /* console.log('AuthProvider: Checking if authenticated...'); */
       const authenticated = await isAuthenticated();
-      console.log('AuthProvider: isAuthenticated result:', authenticated);
+      /* console.log('AuthProvider: isAuthenticated result:', authenticated); */
       
       if (authenticated) {
-        console.log('AuthProvider: User is authenticated, getting current user...');
+        /* console.log('AuthProvider: User is authenticated, getting current user...'); */
         const currentUser = await getCurrentUser();
-        console.log('AuthProvider: Current user:', currentUser);
+        /* console.log('AuthProvider: Current user:', currentUser); */
         setUser(currentUser);
         setIsAuth(true);
       } else {
-        console.log('AuthProvider: User is not authenticated');
+        /* console.log('AuthProvider: User is not authenticated'); */
         setUser(null);
         setIsAuth(false);
       }
     } catch (error) {
-      console.error('AuthProvider: Auth check error:', error);
+      /* console.error('AuthProvider: Auth check error:', error); */
       setUser(null);
       setIsAuth(false);
     } finally {
-      console.log('AuthProvider: Setting loading to false and initialized to true');
+      /* console.log('AuthProvider: Setting loading to false and initialized to true'); */
       setIsLoading(false);
       setIsInitialized(true);
     }
@@ -80,18 +80,18 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   const login = async (email: string, password: string): Promise<LoginResponse> => {
     try {
-      console.log('AuthProvider: Login attempt for:', email);
+      /* console.log('AuthProvider: Login attempt for:', email); */
       const result = await loginUser({ email, password });
       
       if (result.success && result.user && result.token) {
-        console.log('AuthProvider: Login successful, updating state...');
+        /* console.log('AuthProvider: Login successful, updating state...'); */
         setUser(result.user);
         setIsAuth(true);
         
         // Navigate to main app after successful login
         // Use setTimeout to ensure state is updated before navigation
         setTimeout(() => {
-          console.log('AuthProvider: Navigating to logged-in route...');
+          /* console.log('AuthProvider: Navigating to logged-in route...'); */
           router.replace('/(logged-in)');
         }, 100);
       }
@@ -109,18 +109,18 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   const signup = async (fullName: string, email: string, password: string, confirmPassword: string): Promise<SignupResponse> => {
     try {
-      console.log('AuthProvider: Signup attempt for:', email);
+      /* console.log('AuthProvider: Signup attempt for:', email); */
       const result = await signupUser({ fullName, email, password, confirmPassword });
       
       if (result.success && result.user && result.token) {
-        console.log('AuthProvider: Signup successful, updating state...');
+        /* console.log('AuthProvider: Signup successful, updating state...'); */
         setUser(result.user);
         setIsAuth(true);
         
         // Navigate to main app after successful signup
         // Use setTimeout to ensure state is updated before navigation
         setTimeout(() => {
-          console.log('AuthProvider: Navigating to logged-in route...');
+          /* console.log('AuthProvider: Navigating to logged-in route...'); */
           router.replace('/(logged-in)');
         }, 100);
       }
@@ -138,7 +138,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   const logout = async () => {
     try {
-      console.log('AuthProvider: Logout attempt...');
+      /* console.log('AuthProvider: Logout attempt...'); */
       await logoutUser();
       setUser(null);
       setIsAuth(false);
@@ -146,7 +146,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       // Navigate to login screen after logout
       // Use setTimeout to ensure state is updated before navigation
       setTimeout(() => {
-        console.log('AuthProvider: Navigating to login route...');
+        /* console.log('AuthProvider: Navigating to login route...'); */
         router.replace('/(logged-out)/login');
       }, 100);
     } catch (error) {
@@ -166,11 +166,11 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   // Show loading screen until auth check is complete
   if (!isInitialized) {
-    console.log('AuthProvider: Not initialized yet, showing loading screen...');
+   /*  console.log('AuthProvider: Not initialized yet, showing loading screen...'); */
     return <LoadingScreen />;
   }
 
-  console.log('AuthProvider: Rendering children with state:', { user, isLoading, isAuth });
+  /* console.log('AuthProvider: Rendering children with state:', { user, isLoading, isAuth }); */
   return (
     <AuthContext.Provider value={value}>
       {children}

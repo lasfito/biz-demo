@@ -1,14 +1,17 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import base64 from 'react-native-base64';
 import { z } from "zod";
+import {
+  ServerMiddlewareChain,
+  createServerMiddlewareContext,
+  serverErrorTrackingMiddleware,
+  serverLoggingMiddleware,
+  serverRateLimitMiddleware,
+  serverRateLimitConfigs,
+  serverValidationMiddleware
+} from '@/middleware/server-middleware';
 
 // JWT secret - in production, use environment variable
 const JWT_SECRET = "your-super-secret-jwt-key-change-in-production";
 const JWT_EXPIRES_IN = 24 * 60 * 60; // 24 hours in seconds
-
-// Storage keys
-const AUTH_TOKEN_KEY = 'auth_token';
-const USER_INFO_KEY = 'user_info';
 
 // Mock user database - in production, this would be a real database
 const mockUsers = [
@@ -56,6 +59,7 @@ export interface LoginResponse {
   };
   token?: string;
   error?: string;
+  metadata?: any;
 }
 
 export interface SignupResponse {
@@ -69,6 +73,7 @@ export interface SignupResponse {
   };
   token?: string;
   error?: string;
+  metadata?: any;
 }
 
 export interface User {
@@ -86,54 +91,10 @@ export interface JWTPayload {
   exp: number;
 }
 
-// In-memory token storage (backed by AsyncStorage)
-let currentToken: string | null = null;
+// Server-side token utilities (no AsyncStorage)
 
 /**
- * Load token from AsyncStorage
- */
-async function loadTokenFromStorage(): Promise<string | null> {
-  try {
-    const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
-    if (token) {
-      currentToken = token;
-      console.log('loadTokenFromStorage: Token loaded from storage, length:', token.length);
-    }
-    return token;
-  } catch (error) {
-    console.error('loadTokenFromStorage: Error loading token:', error);
-    return null;
-  }
-}
-
-/**
- * Save token to AsyncStorage
- */
-async function saveTokenToStorage(token: string): Promise<void> {
-  try {
-    await AsyncStorage.setItem(AUTH_TOKEN_KEY, token);
-    currentToken = token;
-    console.log('saveTokenToStorage: Token saved to storage, length:', token.length);
-  } catch (error) {
-    console.error('saveTokenToStorage: Error saving token:', error);
-  }
-}
-
-/**
- * Clear token from AsyncStorage
- */
-async function clearTokenFromStorage(): Promise<void> {
-  try {
-    await AsyncStorage.removeItem(AUTH_TOKEN_KEY);
-    currentToken = null;
-    console.log('clearTokenFromStorage: Token cleared from storage');
-  } catch (error) {
-    console.error('clearTokenFromStorage: Error clearing token:', error);
-  }
-}
-
-/**
- * Simple JWT-like token generation for React Native
+ * Simple JWT-like token generation (server-safe)
  * In production, use a proper JWT library or backend-generated tokens
  */
 function generateToken(user: User): string {
@@ -148,15 +109,15 @@ function generateToken(user: User): string {
       exp: Math.floor(Date.now() / 1000) + JWT_EXPIRES_IN,
     };
 
-    // Use react-native-base64 for cross-platform compatibility
+    // Use Buffer for server-side base64 encoding
     const payloadString = JSON.stringify(payload);
     console.log('generateToken: Payload string:', payloadString);
     
-    const encodedPayload = base64.encode(payloadString);
+    const encodedPayload = Buffer.from(payloadString, 'utf-8').toString('base64');
     console.log('generateToken: Encoded payload length:', encodedPayload.length);
     
     // Create a simple signature (not cryptographically secure)
-    const signature = base64.encode(JWT_SECRET + payloadString);
+    const signature = Buffer.from(JWT_SECRET + payloadString, 'utf-8').toString('base64');
     console.log('generateToken: Signature length:', signature.length);
     
     const token = `${encodedPayload}.${signature}`;
@@ -170,7 +131,7 @@ function generateToken(user: User): string {
 }
 
 /**
- * Verify token (simple implementation)
+ * Verify token (server-safe implementation)
  * In production, use proper JWT verification
  */
 function verifyToken(token: string): JWTPayload | null {
@@ -184,8 +145,8 @@ function verifyToken(token: string): JWTPayload | null {
       return null;
     }
 
-    // Decode payload using react-native-base64
-    const payloadString = base64.decode(encodedPayload);
+    // Decode payload using Buffer for server-side
+    const payloadString = Buffer.from(encodedPayload, 'base64').toString('utf-8');
     console.log('verifyToken: Decoded payload string:', payloadString);
     
     const payload: JWTPayload = JSON.parse(payloadString);
@@ -198,7 +159,7 @@ function verifyToken(token: string): JWTPayload | null {
     }
     
     // Simple signature verification (not cryptographically secure)
-    const expectedSignature = base64.encode(JWT_SECRET + payloadString);
+    const expectedSignature = Buffer.from(JWT_SECRET + payloadString, 'utf-8').toString('base64');
     if (signature !== expectedSignature) {
       console.log("verifyToken: Invalid token signature");
       return null;
@@ -250,9 +211,6 @@ export async function loginUser(credentials: { email: string; password: string }
     
     // Generate JWT token
     const token = generateToken(user);
-    
-    // Store token in AsyncStorage
-    await saveTokenToStorage(token);
 
     console.log('loginUser: Login successful for user:', user.email);
     return {
@@ -323,9 +281,6 @@ export async function signupUser(userData: {
 
     // Generate JWT token
     const token = generateToken(newUser);
-    
-    // Store token in AsyncStorage
-    await saveTokenToStorage(token);
 
     return {
       success: true,
@@ -349,13 +304,10 @@ export async function signupUser(userData: {
 }
 
 /**
- * Logout user and clear JWT token
+ * Logout user (server-side - no storage clearing)
  */
 export async function logoutUser(): Promise<{ success: boolean; message: string }> {
   try {
-    // Clear token from AsyncStorage
-    await clearTokenFromStorage();
-
     return {
       success: true,
       message: "Logout successful",
@@ -370,30 +322,21 @@ export async function logoutUser(): Promise<{ success: boolean; message: string 
 }
 
 /**
- * Get current user from JWT token
+ * Get current user from JWT token (server-side - requires token parameter)
  */
-export async function getCurrentUser(): Promise<User | null> {
+export async function getCurrentUser(token?: string): Promise<User | null> {
   try {
     console.log('getCurrentUser: Getting current user...');
     
-    // Load token from storage if not in memory
-    if (!currentToken) {
-      await loadTokenFromStorage();
-    }
-    
-    console.log('getCurrentUser: currentToken exists:', !!currentToken);
-    
-    if (!currentToken) {
-      console.log('getCurrentUser: No token found, returning null');
+    if (!token) {
+      console.log('getCurrentUser: No token provided, returning null');
       return null;
     }
 
     console.log('getCurrentUser: Verifying token...');
-    const decoded = verifyToken(currentToken);
+    const decoded = verifyToken(token);
     if (!decoded) {
-      console.log('getCurrentUser: Token verification failed, clearing token');
-      // Token is invalid, clear it
-      await clearTokenFromStorage();
+      console.log('getCurrentUser: Token verification failed');
       return null;
     }
 
@@ -401,9 +344,7 @@ export async function getCurrentUser(): Promise<User | null> {
     // Find user in database
     const user = mockUsers.find(u => u.id === decoded.userId);
     if (!user) {
-      console.log('getCurrentUser: User not found in database, clearing token');
-      // User not found, clear token
-      await clearTokenFromStorage();
+      console.log('getCurrentUser: User not found in database');
       return null;
     }
 
@@ -421,31 +362,22 @@ export async function getCurrentUser(): Promise<User | null> {
 }
 
 /**
- * Check if user is authenticated
+ * Check if user is authenticated (server-side - requires token parameter)
  */
-export async function isAuthenticated(): Promise<boolean> {
+export async function isAuthenticated(token?: string): Promise<boolean> {
   try {
     console.log('isAuthenticated: Checking authentication status...');
     
-    // Load token from storage if not in memory
-    if (!currentToken) {
-      await loadTokenFromStorage();
-    }
-    
-    console.log('isAuthenticated: currentToken exists:', !!currentToken);
-    
-    if (!currentToken) {
-      console.log('isAuthenticated: No token found, user not authenticated');
+    if (!token) {
+      console.log('isAuthenticated: No token provided, user not authenticated');
       return false;
     }
 
     console.log('isAuthenticated: Token found, verifying...');
-    const decoded = verifyToken(currentToken);
+    const decoded = verifyToken(token);
     
     if (!decoded) {
-      console.log('isAuthenticated: Token verification failed, clearing token');
-      // Token is invalid, clear it
-      await clearTokenFromStorage();
+      console.log('isAuthenticated: Token verification failed');
       return false;
     }
 
@@ -458,34 +390,7 @@ export async function isAuthenticated(): Promise<boolean> {
 }
 
 /**
- * Get JWT token
- */
-export async function getAuthToken(): Promise<string | null> {
-  try {
-    if (!currentToken) {
-      await loadTokenFromStorage();
-    }
-    
-    if (!currentToken) {
-      return null;
-    }
-
-    const decoded = verifyToken(currentToken);
-    if (!decoded) {
-      // Token is invalid, clear it
-      await clearTokenFromStorage();
-      return null;
-    }
-
-    return currentToken;
-  } catch (error) {
-    console.error("Get auth token error:", error);
-    return null;
-  }
-}
-
-/**
- * Validate JWT token
+ * Validate JWT token (server-side)
  */
 export async function validateToken(token: string): Promise<boolean> {
   try {
@@ -497,14 +402,10 @@ export async function validateToken(token: string): Promise<boolean> {
 }
 
 /**
- * Refresh JWT token
+ * Refresh JWT token (server-side)
  */
-export async function refreshToken(): Promise<string | null> {
+export async function refreshToken(currentToken: string): Promise<string | null> {
   try {
-    if (!currentToken) {
-      await loadTokenFromStorage();
-    }
-    
     if (!currentToken) {
       return null;
     }
@@ -521,8 +422,6 @@ export async function refreshToken(): Promise<string | null> {
     }
 
     const newToken = generateToken(user);
-    await saveTokenToStorage(newToken);
-
     return newToken;
   } catch (error) {
     console.error("Refresh token error:", error);
@@ -530,20 +429,210 @@ export async function refreshToken(): Promise<string | null> {
   }
 }
 
-/**
- * Set auth token (useful for restoring sessions)
- */
-export async function setAuthToken(token: string): Promise<boolean> {
+// Server-safe validation functions
+const serverLoginValidator = (data: any) => {
   try {
-    const decoded = verifyToken(token);
-    if (!decoded) {
-      return false;
+    const validation = loginSchema.safeParse(data);
+    if (!validation.success) {
+      return {
+        success: false,
+        error: validation.error.issues[0]?.message || "Invalid input"
+      };
     }
-
-    await saveTokenToStorage(token);
-    return true;
+    return { success: true, data: validation.data };
   } catch (error) {
-    console.error("Set auth token error:", error);
-    return false;
+    return { success: false, error: "Validation error" };
+  }
+};
+
+const serverSignupValidator = (data: any) => {
+  try {
+    const validation = signupSchema.safeParse(data);
+    if (!validation.success) {
+      return {
+        success: false,
+        error: validation.error.issues[0]?.message || "Invalid input"
+      };
+    }
+    return { success: true, data: validation.data };
+  } catch (error) {
+    return { success: false, error: "Validation error" };
+  }
+};
+
+/**
+ * Enhanced login with server-safe middleware
+ */
+export async function loginUserWithMiddleware(
+  credentials: { email: string; password: string }
+): Promise<LoginResponse> {
+  try {
+    const chain = ServerMiddlewareChain.create<typeof credentials, LoginResponse>()
+      .use(serverLoggingMiddleware('login', { level: 'info' }))
+      .use(serverErrorTrackingMiddleware('login'))
+      .use(serverRateLimitMiddleware('login', serverRateLimitConfigs.login))
+      .use(serverValidationMiddleware(serverLoginValidator));
+
+    const context = createServerMiddlewareContext(credentials);
+    
+    const result = await chain.execute(context);
+    
+    if (result.success) {
+      const loginResult = await loginUser(context.input);
+      return {
+        ...loginResult,
+        metadata: result.metadata
+      };
+    }
+    
+    return {
+      success: false,
+      message: 'Middleware validation failed',
+      error: result.error || 'Unknown middleware error',
+      metadata: result.metadata
+    };
+  } catch (error) {
+    return {
+      success: false,
+      message: 'Login failed',
+      error: error instanceof Error ? error.message : 'An unexpected error occurred'
+    };
   }
 }
+
+/**
+ * Enhanced signup with server-safe middleware
+ */
+export async function signupUserWithMiddleware(
+  userData: { fullName: string; email: string; password: string; confirmPassword: string }
+): Promise<SignupResponse> {
+  try {
+    const chain = ServerMiddlewareChain.create<typeof userData, SignupResponse>()
+      .use(serverLoggingMiddleware('signup', { level: 'info' }))
+      .use(serverErrorTrackingMiddleware('signup'))
+      .use(serverRateLimitMiddleware('signup', serverRateLimitConfigs.strict))
+      .use(serverValidationMiddleware(serverSignupValidator));
+
+    const context = createServerMiddlewareContext(userData);
+    
+    const result = await chain.execute(context);
+    
+    if (result.success) {
+      const signupResult = await signupUser(context.input);
+      return {
+        ...signupResult,
+        metadata: result.metadata
+      };
+    }
+    
+    return {
+      success: false,
+      message: 'Middleware validation failed',
+      error: result.error || 'Unknown middleware error',
+      metadata: result.metadata
+    };
+  } catch (error) {
+    return {
+      success: false,
+      message: 'Signup failed',
+      error: error instanceof Error ? error.message : 'An unexpected error occurred'
+    };
+  }
+}
+
+/**
+ * Enhanced logout with server-safe middleware
+ */
+export async function logoutUserWithMiddleware(): Promise<{ success: boolean; message: string; metadata?: any }> {
+  try {
+    const chain = ServerMiddlewareChain.create<void, { success: boolean; message: string }>()
+      .use(serverLoggingMiddleware('logout', { level: 'info' }))
+      .use(serverErrorTrackingMiddleware('logout'));
+
+    const context = createServerMiddlewareContext(undefined);
+    
+    const result = await chain.execute(context);
+    
+    if (result.success) {
+      const logoutResult = await logoutUser();
+      return {
+        ...logoutResult,
+        metadata: result.metadata
+      };
+    }
+    
+    return {
+      success: false,
+      message: 'Middleware validation failed',
+      metadata: result.metadata
+    };
+  } catch (error) {
+    return {
+      success: false,
+      message: 'Logout failed'
+    };
+  }
+}
+
+/**
+ * Enhanced get current user with server-safe middleware
+ */
+export async function getCurrentUserWithMiddleware(token?: string): Promise<User | null> {
+  try {
+    const chain = ServerMiddlewareChain.create<string | undefined, User | null>()
+      .use(serverLoggingMiddleware('getCurrentUser', { level: 'debug' }))
+      .use(serverErrorTrackingMiddleware('getCurrentUser'));
+
+    const context = createServerMiddlewareContext(token);
+    
+    const result = await chain.execute(context);
+    
+    if (result.success) {
+      return await getCurrentUser(context.input);
+    }
+    
+    return null;
+  } catch (error) {
+    console.error('Error getting current user:', error);
+    return null;
+  }
+}
+
+/**
+ * Example of a protected admin action with server-safe middleware
+ */
+export async function adminOnlyActionWithMiddleware(
+  actionData: { action: string; data: any }
+): Promise<{ success: boolean; message: string; data?: any; metadata?: any }> {
+  try {
+    const chain = ServerMiddlewareChain.create<typeof actionData, { success: boolean; message: string; data?: any }>()
+      .use(serverLoggingMiddleware('adminAction', { level: 'info' }))
+      .use(serverErrorTrackingMiddleware('adminAction'))
+      .use(serverRateLimitMiddleware('adminAction', serverRateLimitConfigs.moderate));
+
+    const context = createServerMiddlewareContext(actionData);
+    
+    const result = await chain.execute(context);
+    
+    if (result.success) {
+      return {
+        success: true,
+        message: 'Admin action completed successfully',
+        data: context.input.data,
+        metadata: result.metadata
+      };
+    }
+    
+    return {
+      success: false,
+      message: 'Middleware validation failed',
+      metadata: result.metadata
+    };
+  } catch (error) {
+    return {
+      success: false,
+      message: 'Admin action failed'
+    };
+  }
+}
+
