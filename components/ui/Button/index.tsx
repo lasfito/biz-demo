@@ -1,13 +1,13 @@
-import React from 'react';
-import { 
-  TouchableOpacity, 
-  Text, 
-  StyleSheet, 
-  ViewStyle, 
-  TextStyle,
-  ActivityIndicator 
-} from 'react-native';
 import { useThemeColor } from '@/hooks/useThemeColor';
+import React from 'react';
+import {
+  ActivityIndicator,
+  StyleSheet,
+  Text,
+  TextStyle,
+  TouchableOpacity,
+  ViewStyle
+} from 'react-native';
 
 interface ButtonProps {
   title: string;
@@ -148,6 +148,7 @@ export default function Button({
   const handlePress = () => {
     if (!disabled && !loading) {
       onPress();
+
     }
   };
 
