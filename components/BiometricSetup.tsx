@@ -126,6 +126,8 @@ export default function BiometricSetup({
   const handleSkipBiometric = async () => {
     await AsyncStorage.setItem('biometric_setup_completed', 'true');
     await AsyncStorage.setItem('biometric_enabled', 'false');
+    // Clear stored user data when biometric is disabled
+    await AsyncStorage.removeItem('biometric_user_data');
     setShowSetup(false);
     onSetupComplete?.(false);
   };

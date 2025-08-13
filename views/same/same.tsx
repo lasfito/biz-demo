@@ -50,6 +50,8 @@ export default function ViewSame() {
     try {
       await AsyncStorage.removeItem('biometric_setup_completed');
       await AsyncStorage.removeItem('biometric_enabled');
+      // Also clear stored user data when resetting
+      await AsyncStorage.removeItem('biometric_user_data');
       setBiometricSetupKey(prev => prev + 1); // Force re-render of BiometricSetup component
       Alert.alert('Success', 'Biometric setup has been reset. The setup prompt should appear.');
     } catch (error) {
@@ -62,6 +64,22 @@ export default function ViewSame() {
       Alert.alert('Success', 'Biometric authentication has been enabled!');
     } else {
       Alert.alert('Info', 'Biometric authentication was skipped or disabled');
+    }
+  };
+
+  const checkStoredUserData = async () => {
+    try {
+      const storedUserData = await AsyncStorage.getItem('biometric_user_data');
+      const biometricEnabled = await AsyncStorage.getItem('biometric_enabled');
+      
+      if (storedUserData) {
+        const userData = JSON.parse(storedUserData);
+        Alert.alert('Debug', `Stored user: ${userData.email}\nBiometric enabled: ${biometricEnabled}`);
+      } else {
+        Alert.alert('Debug', `No stored user data\nBiometric enabled: ${biometricEnabled}`);
+      }
+    } catch (error) {
+      Alert.alert('Debug', `Error: ${error}`);
     }
   };
 
@@ -173,6 +191,13 @@ export default function ViewSame() {
             title="🔄 Reset & Trigger Biometric Setup"
             onPress={resetBiometricSetup}
             variant="outline"
+            style={{ marginBottom: 12 }}
+          />
+
+          <Button 
+            title="🔍 Check Stored User Data"
+            onPress={checkStoredUserData}
+            variant="ghost"
             style={{ marginBottom: 12 }}
           />
 

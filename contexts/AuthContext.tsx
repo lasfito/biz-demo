@@ -87,10 +87,11 @@ export function AuthProvider({ children }: AuthProviderProps) {
         // For biometric login, retrieve the stored user credentials
         try {
           const storedUserData = await AsyncStorage.getItem('biometric_user_data');
+          console.log('AuthProvider: Checking for stored user data...', storedUserData ? 'Found' : 'Not found');
           
           if (storedUserData) {
             const userData = JSON.parse(storedUserData);
-            /* console.log('AuthProvider: Retrieved stored user data:', userData.email); */
+            console.log('AuthProvider: Retrieved stored user data:', userData.email);
             
             // Restore the user session
             setUser(userData);
@@ -125,8 +126,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
         }
       }
 
-      /* console.log('AuthProvider: Login attempt for:', email); */
+      console.log('AuthProvider: Login attempt for:', email);
       const result = await loginUser({ email, password });
+      console.log('AuthProvider: Login result:', result.success, result.user?.email);
       
       if (result.success && result.user && result.token) {
         /* console.log('AuthProvider: Login successful, updating state...'); */
@@ -136,7 +138,11 @@ export function AuthProvider({ children }: AuthProviderProps) {
         // Store user data for biometric login
         try {
           await AsyncStorage.setItem('biometric_user_data', JSON.stringify(result.user));
-          /* console.log('AuthProvider: Stored user data for biometric login'); */
+          console.log('AuthProvider: Stored user data for biometric login:', result.user.email);
+          
+          // Verify storage immediately
+          const verification = await AsyncStorage.getItem('biometric_user_data');
+          console.log('AuthProvider: Verification - data stored?', verification ? 'YES' : 'NO');
         } catch (error) {
           console.error('Error storing user data for biometric login:', error);
         }
@@ -204,13 +210,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
       setUser(null);
       setIsAuth(false);
       
-      // Clear stored user data for biometric login
-      try {
-        await AsyncStorage.removeItem('biometric_user_data');
-        /* console.log('AuthProvider: Cleared stored user data'); */
-      } catch (error) {
-        console.error('Error clearing stored user data:', error);
-      }
+      // Note: We DON'T clear biometric_user_data on logout
+      // This data should persist so biometric login works on next session
+      // It will only be cleared when user explicitly disables biometric auth
       
       // Navigate to login screen after logout
       // Use setTimeout to ensure state is updated before navigation
