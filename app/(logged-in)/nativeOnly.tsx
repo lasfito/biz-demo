@@ -152,63 +152,14 @@ export default function NativeOnly() {
   // Web browser functions with customization
   const openInAppBrowser = async (customOptions = {}) => {
     try {
-      // Create platform-specific options
-      const baseOptions = { ...browserOptions };
-      const mergedOptions = { ...baseOptions, ...customOptions };
+      const result = await WebBrowser.openBrowserAsync('https://google.com', customOptions);
       
-      // Filter options based on platform
-      const platformOptions: any = {};
-      
-      if (Platform.OS === 'ios') {
-        // iOS-specific options
-        if (mergedOptions.preferredBarTintColor) {
-          platformOptions.preferredBarTintColor = mergedOptions.preferredBarTintColor;
-        }
-        if (mergedOptions.preferredControlTintColor) {
-          platformOptions.preferredControlTintColor = mergedOptions.preferredControlTintColor;
-        }
-        if (mergedOptions.dismissButtonStyle) {
-          platformOptions.dismissButtonStyle = mergedOptions.dismissButtonStyle;
-        }
-        if (mergedOptions.enableBarCollapsing !== undefined) {
-          platformOptions.enableBarCollapsing = mergedOptions.enableBarCollapsing;
-        }
-        if (mergedOptions.showInRecents !== undefined) {
-          platformOptions.showInRecents = mergedOptions.showInRecents;
-        }
-      } else if (Platform.OS === 'android') {
-        // Android-specific options
-        if (mergedOptions.toolbarColor) {
-          platformOptions.toolbarColor = mergedOptions.toolbarColor;
-        }
-        if (mergedOptions.controlsColor) {
-          platformOptions.controlsColor = mergedOptions.controlsColor;
-        }
-        if (mergedOptions.showTitle !== undefined) {
-          platformOptions.showTitle = mergedOptions.showTitle;
-        }
-        if (mergedOptions.enableDefaultShare !== undefined) {
-          platformOptions.enableDefaultShare = mergedOptions.enableDefaultShare;
-        }
-        if (mergedOptions.enableDefaultShareMenu !== undefined) {
-          platformOptions.enableDefaultShareMenu = mergedOptions.enableDefaultShareMenu;
-        }
-        if (mergedOptions.readerMode !== undefined) {
-          platformOptions.readerMode = mergedOptions.readerMode;
-        }
-      }
-
-      console.log(`Opening browser on ${Platform.OS} with options:`, platformOptions);
-      console.log('All browser options:', browserOptions);
-      console.log('Custom options:', customOptions);
-      
-      const result = await WebBrowser.openBrowserAsync('https://google.com', platformOptions);
-      console.log('Browser result:', result);
-      
-      if (result.type === 'success') {
-        Alert.alert('Success', 'Browser closed successfully');
-      } else if (result.type === WebBrowser.WebBrowserResultType.CANCEL) {
+      if (result.type === WebBrowser.WebBrowserResultType.CANCEL) {
         Alert.alert('Cancelled', 'Browser was cancelled');
+      } else if (result.type === WebBrowser.WebBrowserResultType.DISMISS) {
+        Alert.alert('Dismissed', 'Browser was dismissed');
+      } else {
+        Alert.alert('Success', 'Browser closed successfully');
       }
     } catch (error) {
       Alert.alert('Error', 'Failed to open in-app browser');
@@ -464,6 +415,7 @@ export default function NativeOnly() {
               variant="primary"
               size="md"
             />
+
             <Button 
               title="📱 Mock In-App Browser"
               onPress={() => setShowMockBrowser(true)}
@@ -516,12 +468,7 @@ export default function NativeOnly() {
                 </View>
                 
                 <View style={styles.buttonRow}>
-                  <Button 
-                    title="🎨 Red Background"
-                    onPress={() => changeBackgroundColor('#ffcccc')}
-                    variant="outline"
-                    size="sm"
-                  />
+              
                   <Button 
                     title="🎨 Blue Background"
                     onPress={() => changeBackgroundColor('#cce5ff')}
@@ -531,12 +478,7 @@ export default function NativeOnly() {
                 </View>
                 
                 <View style={styles.buttonRow}>
-                  <Button 
-                    title="👻 Hide Images"
-                    onPress={() => hideElements('img')}
-                    variant="ghost"
-                    size="sm"
-                  />
+              
                   <Button 
                     title="🚀 Add Custom Element"
                     onPress={addCustomElement}
@@ -651,44 +593,7 @@ export default function NativeOnly() {
           title="Mock Browser"
         />
 
-        {/* Test Different URLs Section */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>🔗 Test Different URLs in Mock Browser</Text>
-          <Text style={styles.description}>
-            Open different websites in the mock in-app browser
-          </Text>
-          
-          <View style={styles.buttonRow}>
-            <Button 
-              title="🔍 Google"
-              onPress={() => {
-                setShowMockBrowser(true);
-              }}
-              variant="outline"
-              size="sm"
-            />
-            <Button 
-              title="📱 GitHub"
-              onPress={() => {
-                setShowMockBrowser(true);
-              }}
-              variant="outline"
-              size="sm"
-            />
-            <Button 
-              title="🌐 Stack Overflow"
-              onPress={() => {
-                setShowMockBrowser(true);
-              }}
-              variant="outline"
-              size="sm"
-            />
-          </View>
-          
-          <Text style={styles.platformNote}>
-            💡 Tip: The mock browser gives you full control over the WebView experience, including JavaScript injection and custom styling.
-          </Text>
-        </View>
+
 
       </ScrollView>
     </Layout>
