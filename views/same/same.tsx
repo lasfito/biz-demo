@@ -1,12 +1,12 @@
 import { getAuthToken } from '@/actions/auth-client';
 import renderPokemon, { renderPokemonWithMiddleware } from '@/actions/render-pokemon';
 import { testServerMiddlewareAction } from '@/actions/test-server-middleware';
-import Layout from '@/components/Layout';
 import BiometricSetup from '@/components/BiometricSetup';
+import Layout from '@/components/Layout';
 import Button from '@/components/ui/Button/';
-import { Suspense, useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View, Platform, Alert } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Suspense, useEffect, useState } from 'react';
+import { Alert, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 
 export default function ViewSame() {
