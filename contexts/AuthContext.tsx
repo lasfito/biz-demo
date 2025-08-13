@@ -11,6 +11,7 @@ import {
 import LoadingScreen from '@/components/LoadingScreen';
 import { router } from 'expo-router';
 import React, { createContext, ReactNode, useContext, useEffect, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 interface AuthContextType {
   user: User | null;
@@ -83,33 +84,45 @@ export function AuthProvider({ children }: AuthProviderProps) {
       if (isBiometric) {
         /* console.log('AuthProvider: Biometric login attempt...'); */
         
-        // For biometric login, we use stored credentials or create a session
-        // In a real app, you'd store encrypted credentials or use a refresh token
-        
-        // For demo purposes, we'll create a demo user session
-        const demoUser = {
-          id: 'demo-biometric-user',
-          fullName: 'Biometric User',
-          email: 'demo@example.com',
-          role: 'user'
-        };
-        
-        /* console.log('AuthProvider: Biometric login successful, creating session...'); */
-        setUser(demoUser);
-        setIsAuth(true);
-        
-        // Navigate to main app after successful login
-        setTimeout(() => {
-          /* console.log('AuthProvider: Navigating to logged-in route...'); */
-          router.replace('/(logged-in)');
-        }, 100);
-        
-        return {
-          success: true,
-          message: 'Biometric login successful',
-          user: demoUser,
-          token: 'biometric-demo-token'
-        };
+        // For biometric login, retrieve the stored user credentials
+        try {
+          const storedUserData = await AsyncStorage.getItem('biometric_user_data');
+          
+          if (storedUserData) {
+            const userData = JSON.parse(storedUserData);
+            /* console.log('AuthProvider: Retrieved stored user data:', userData.email); */
+            
+            // Restore the user session
+            setUser(userData);
+            setIsAuth(true);
+            
+            // Navigate to main app after successful login
+            setTimeout(() => {
+              /* console.log('AuthProvider: Navigating to logged-in route...'); */
+              router.replace('/(logged-in)');
+            }, 100);
+            
+            return {
+              success: true,
+              message: 'Biometric login successful',
+              user: userData,
+              token: 'biometric-restored-token'
+            };
+          } else {
+            return {
+              success: false,
+              message: 'Biometric login failed',
+              error: 'No stored user data found. Please login with credentials first.',
+            };
+          }
+        } catch (error) {
+          console.error('Error retrieving stored user data:', error);
+          return {
+            success: false,
+            message: 'Biometric login failed',
+            error: 'Failed to retrieve stored credentials.',
+          };
+        }
       }
 
       /* console.log('AuthProvider: Login attempt for:', email); */
@@ -119,6 +132,14 @@ export function AuthProvider({ children }: AuthProviderProps) {
         /* console.log('AuthProvider: Login successful, updating state...'); */
         setUser(result.user);
         setIsAuth(true);
+        
+        // Store user data for biometric login
+        try {
+          await AsyncStorage.setItem('biometric_user_data', JSON.stringify(result.user));
+          /* console.log('AuthProvider: Stored user data for biometric login'); */
+        } catch (error) {
+          console.error('Error storing user data for biometric login:', error);
+        }
         
         // Navigate to main app after successful login
         // Use setTimeout to ensure state is updated before navigation
@@ -149,6 +170,14 @@ export function AuthProvider({ children }: AuthProviderProps) {
         setUser(result.user);
         setIsAuth(true);
         
+        // Store user data for biometric login
+        try {
+          await AsyncStorage.setItem('biometric_user_data', JSON.stringify(result.user));
+          /* console.log('AuthProvider: Stored user data for biometric login'); */
+        } catch (error) {
+          console.error('Error storing user data for biometric login:', error);
+        }
+        
         // Navigate to main app after successful signup
         // Use setTimeout to ensure state is updated before navigation
         setTimeout(() => {
@@ -174,6 +203,14 @@ export function AuthProvider({ children }: AuthProviderProps) {
       await logoutUser();
       setUser(null);
       setIsAuth(false);
+      
+      // Clear stored user data for biometric login
+      try {
+        await AsyncStorage.removeItem('biometric_user_data');
+        /* console.log('AuthProvider: Cleared stored user data'); */
+      } catch (error) {
+        console.error('Error clearing stored user data:', error);
+      }
       
       // Navigate to login screen after logout
       // Use setTimeout to ensure state is updated before navigation

@@ -3,6 +3,7 @@ import renderPokemon, { renderPokemonWithMiddleware } from '@/actions/render-pok
 import { testServerMiddlewareAction } from '@/actions/test-server-middleware';
 import Layout from '@/components/Layout';
 import BiometricSetup from '@/components/BiometricSetup';
+import Button from '@/components/ui/Button/';
 import { Suspense, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View, Platform, Alert } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -93,6 +94,73 @@ export default function ViewSame() {
         🏗️ Server-Side Middleware & Biometric Demo
       </Text>
 
+      {/* Button Component Demo Section */}
+      <View style={styles.buttonDemoSection}>
+        <Text style={styles.sectionTitle}>🎨 Cross-Platform Button Demo</Text>
+        <Text style={styles.description}>
+          Button component with shadcn-inspired design that works on web and mobile.
+        </Text>
+        
+        <View style={styles.buttonRow}>
+          <Button 
+            title="Primary" 
+            onPress={() => Alert.alert('Button', 'Primary button pressed!')} 
+            variant="primary"
+            size="md"
+          />
+          <Button 
+            title="Secondary" 
+            onPress={() => Alert.alert('Button', 'Secondary button pressed!')} 
+            variant="secondary"
+            size="md"
+          />
+        </View>
+
+        <View style={styles.buttonRow}>
+          <Button 
+            title="Outline" 
+            onPress={() => Alert.alert('Button', 'Outline button pressed!')} 
+            variant="outline"
+            size="md"
+          />
+          <Button 
+            title="Ghost" 
+            onPress={() => Alert.alert('Button', 'Ghost button pressed!')} 
+            variant="ghost"
+            size="md"
+          />
+        </View>
+
+        <View style={styles.buttonRow}>
+          <Button 
+            title="Small" 
+            onPress={() => Alert.alert('Button', 'Small button pressed!')} 
+            variant="primary"
+            size="sm"
+          />
+          <Button 
+            title="Large" 
+            onPress={() => Alert.alert('Button', 'Large button pressed!')} 
+            variant="primary"
+            size="lg"
+          />
+        </View>
+
+        <View style={styles.buttonRow}>
+          <Button 
+            title="Disabled" 
+            onPress={() => Alert.alert('Button', 'Should not show')} 
+            variant="primary"
+            disabled={true}
+          />
+          <Button 
+            title="Destructive" 
+            onPress={() => Alert.alert('Warning', 'Destructive action!')} 
+            variant="destructive"
+          />
+        </View>
+      </View>
+
       {/* Biometric Testing Section */}
       {Platform.OS !== 'web' && (
         <View style={styles.biometricSection}>
@@ -101,14 +169,12 @@ export default function ViewSame() {
             Test biometric setup prompt and authentication functionality.
           </Text>
           
-          <TouchableOpacity
-            style={styles.biometricButton}
+          <Button 
+            title="🔄 Reset & Trigger Biometric Setup"
             onPress={resetBiometricSetup}
-          >
-            <Text style={styles.buttonText}>
-              🔄 Reset & Trigger Biometric Setup
-            </Text>
-          </TouchableOpacity>
+            variant="outline"
+            style={{ marginBottom: 12 }}
+          />
 
           <BiometricSetup 
             key={biometricSetupKey}
@@ -128,15 +194,14 @@ export default function ViewSame() {
             Test server middleware authentication. Check your terminal for server logs!
           </Text>
           
-          <TouchableOpacity
-            style={[styles.serverButton, serverActionLoading && styles.buttonDisabled]}
+          <Button
+            title={serverActionLoading ? '⏳ Calling Server...' : '🖥️ Test Server Middleware'}
             onPress={testServerMiddleware}
             disabled={serverActionLoading}
-          >
-            <Text style={styles.buttonText}>
-              {serverActionLoading ? '⏳ Calling Server...' : '🖥️ Test Server Middleware'}
-            </Text>
-          </TouchableOpacity>
+            loading={serverActionLoading}
+            variant="primary"
+            style={{ marginBottom: 12 }}
+          />
 
           {serverActionResult && (
             <View style={styles.serverResult}>
@@ -247,6 +312,19 @@ const styles = StyleSheet.create({
     color: '#666',
     fontStyle: 'italic',
     marginBottom: 8,
+  },
+  buttonDemoSection: {
+    backgroundColor: '#f0f8ff',
+    padding: 16,
+    borderRadius: 8,
+    marginBottom: 16,
+    borderWidth: 2,
+    borderColor: '#2196f3',
+  },
+  buttonRow: {
+    flexDirection: 'row',
+    gap: 12,
+    marginBottom: 12,
   },
   biometricSection: {
     backgroundColor: '#fff3e0',
