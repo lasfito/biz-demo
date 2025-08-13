@@ -22,11 +22,11 @@ export default function TabLayout() {
           tabBarBackground: TabBarBackground,
           tabBarStyle: Platform.select({
             web: { display: "none" },
-            ios: {
-              // Use a transparent background on iOS to show the blur effect
+            default: {
+              // Use a transparent background to show the blur effect on all platforms
               position: "absolute",
+              backgroundColor: "transparent",
             },
-            default: {},
           }),
         }}
       >

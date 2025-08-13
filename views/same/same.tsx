@@ -1,59 +1,66 @@
-import { getAuthToken, getCurrentUser } from '@/actions/auth-client';
-import { getCurrentUserWithMiddleware } from '@/actions/auth';
+import { getAuthToken } from '@/actions/auth-client';
 import renderPokemon, { renderPokemonWithMiddleware } from '@/actions/render-pokemon';
+import { testServerMiddlewareAction } from '@/actions/test-server-middleware';
 import Layout from '@/components/Layout';
-import base64 from 'react-native-base64';
+import BiometricSetup from '@/components/BiometricSetup';
 import { Suspense, useEffect, useState } from 'react';
-import { Text, View, StyleSheet, TouchableOpacity } from 'react-native';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View, Platform, Alert } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
-interface JWTPayload {
-  userId: string;
-  email: string;
-  role: string;
-  iat: number;
-  exp: number;
-}
 
 export default function ViewSame() {
   const [jwt, setJwt] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [jwtPayload, setJwtPayload] = useState<JWTPayload | null>(null);
   const [jwtValid, setJwtValid] = useState<boolean>(false);
-  const [useMiddleware, setUseMiddleware] = useState(false);
-  const [userFromServer, setUserFromServer] = useState<any>(null);
-  const [serverCallLoading, setServerCallLoading] = useState(false);
+  const [useMiddleware, setUseMiddleware] = useState(true);
+  const [serverActionResult, setServerActionResult] = useState<any>(null);
+  const [serverActionLoading, setServerActionLoading] = useState(false);
+  const [biometricSetupKey, setBiometricSetupKey] = useState(0);
 
-  // Simple client-side JWT decoding (NOT middleware - just for UI display)
-  const decodeJWTForDisplay = (token: string) => {
-    try {
-      const [encodedPayload] = token.split('.');
-      const payloadString = base64.decode(encodedPayload);
-      const payload: JWTPayload = JSON.parse(payloadString);
-      return payload;
-    } catch (error) {
-      return null;
-    }
-  };
 
-  // Call server-side middleware function
+
+  // Test server middleware action
   const testServerMiddleware = async () => {
     if (!jwt) return;
     
-    setServerCallLoading(true);
+    setServerActionLoading(true);
+    setServerActionResult(null);
     
     try {
-      // This will trigger all the server-side middleware logging
-      const userWithMiddleware = await getCurrentUserWithMiddleware(jwt);
-      
-      if (userWithMiddleware) {
-        setUserFromServer(userWithMiddleware);
-      } else {
-        setUserFromServer(null);
-      }
+      const result = await testServerMiddlewareAction(jwt);
+      setServerActionResult(result);
     } catch (error) {
-      // Silent error handling
+      setServerActionResult({
+        success: false,
+        error: error instanceof Error ? error.message : 'Unknown error'
+      });
     } finally {
-      setServerCallLoading(false);
+      setServerActionLoading(false);
+    }
+  };
+
+  // Biometric testing functions
+  const resetBiometricSetup = async () => {
+    if (Platform.OS === 'web') {
+      Alert.alert('Info', 'Biometric authentication is not available on web platform');
+      return;
+    }
+
+    try {
+      await AsyncStorage.removeItem('biometric_setup_completed');
+      await AsyncStorage.removeItem('biometric_enabled');
+      setBiometricSetupKey(prev => prev + 1); // Force re-render of BiometricSetup component
+      Alert.alert('Success', 'Biometric setup has been reset. The setup prompt should appear.');
+    } catch (error) {
+      Alert.alert('Error', 'Failed to reset biometric setup');
+    }
+  };
+
+  const handleBiometricSetupComplete = (enabled: boolean) => {
+    if (enabled) {
+      Alert.alert('Success', 'Biometric authentication has been enabled!');
+    } else {
+      Alert.alert('Info', 'Biometric authentication was skipped or disabled');
     }
   };
 
@@ -64,13 +71,7 @@ export default function ViewSame() {
         const token = await getAuthToken();
         if (mounted && token) {
           setJwt(token);
-          
-          // Decode JWT for display purposes only
-          const payload = decodeJWTForDisplay(token);
-          if (payload) {
-            setJwtPayload(payload);
-            setJwtValid(true);
-          }
+          setJwtValid(true);
         }
       } catch (error) {
         // Silent error handling
@@ -87,56 +88,70 @@ export default function ViewSame() {
   
   return (
    <Layout>
-    <View style={styles.container}>
+    <ScrollView style={styles.container} contentContainerStyle={styles.scrollContent}>
       <Text style={styles.title}>
-        🏗️ Server-Side Middleware Demo
+        🏗️ Server-Side Middleware & Biometric Demo
       </Text>
 
-      {/* JWT Display Section */}
-      {jwtPayload && (
-        <View style={styles.jwtSection}>
-          <Text style={styles.sectionTitle}>🔐 JWT Info (Client Display)</Text>
-          <Text style={styles.note}>
-            ⚠️ This is just client-side display, NOT middleware
+      {/* Biometric Testing Section */}
+      {Platform.OS !== 'web' && (
+        <View style={styles.biometricSection}>
+          <Text style={styles.sectionTitle}>🔒 Biometric Authentication Testing</Text>
+          <Text style={styles.description}>
+            Test biometric setup prompt and authentication functionality.
           </Text>
-          <View style={styles.statusRow}>
-            <Text style={styles.label}>User:</Text>
-            <Text style={styles.value}>{jwtPayload.email}</Text>
-          </View>
-          <View style={styles.statusRow}>
-            <Text style={styles.label}>Role:</Text>
-            <Text style={[styles.value, jwtPayload.role === 'admin' ? styles.admin : styles.user]}>
-              {jwtPayload.role}
+          
+          <TouchableOpacity
+            style={styles.biometricButton}
+            onPress={resetBiometricSetup}
+          >
+            <Text style={styles.buttonText}>
+              🔄 Reset & Trigger Biometric Setup
             </Text>
-          </View>
+          </TouchableOpacity>
+
+          <BiometricSetup 
+            key={biometricSetupKey}
+            onSetupComplete={handleBiometricSetupComplete}
+            showOnMount={false}
+            style={styles.biometricSetupDemo}
+          />
         </View>
       )}
+
 
       {/* Server Middleware Test Section */}
       {!loading && jwt && (
         <View style={styles.middlewareSection}>
-          <Text style={styles.sectionTitle}>🖥️ Server-Side Middleware</Text>
+          <Text style={styles.sectionTitle}>🖥️ Server-Side Middleware Test</Text>
           <Text style={styles.description}>
-            Click the button below to call a server function with middleware.
-            Check the console to see server-side middleware logs!
+            Test server middleware authentication. Check your terminal for server logs!
           </Text>
           
           <TouchableOpacity
-            style={[styles.serverButton, serverCallLoading && styles.buttonDisabled]}
+            style={[styles.serverButton, serverActionLoading && styles.buttonDisabled]}
             onPress={testServerMiddleware}
-            disabled={serverCallLoading}
+            disabled={serverActionLoading}
           >
             <Text style={styles.buttonText}>
-              {serverCallLoading ? '⏳ Calling Server...' : '🖥️ Test Server Middleware'}
+              {serverActionLoading ? '⏳ Calling Server...' : '🖥️ Test Server Middleware'}
             </Text>
           </TouchableOpacity>
 
-          {userFromServer && (
+          {serverActionResult && (
             <View style={styles.serverResult}>
-              <Text style={styles.resultTitle}>✅ Server Response:</Text>
-              <Text style={styles.resultText}>Email: {userFromServer.email}</Text>
-              <Text style={styles.resultText}>Role: {userFromServer.role}</Text>
-              <Text style={styles.resultText}>Full Name: {userFromServer.fullName}</Text>
+              <Text style={styles.resultTitle}>
+                {serverActionResult.success ? '✅ Server Response:' : '❌ Server Error:'}
+              </Text>
+              {serverActionResult.success && serverActionResult.user ? (
+                <>
+                  <Text style={styles.resultText}>Email: {serverActionResult.user.email}</Text>
+                  <Text style={styles.resultText}>Role: {serverActionResult.user.role}</Text>
+                  <Text style={styles.resultText}>Full Name: {serverActionResult.user.fullName}</Text>
+                </>
+              ) : (
+                <Text style={styles.resultText}>Error: {serverActionResult.error || 'Unknown error'}</Text>
+              )}
             </View>
           )}
         </View>
@@ -146,11 +161,11 @@ export default function ViewSame() {
       {!loading && jwt && jwtValid && (
         <View style={styles.pokemonSection}>
           <Text style={styles.sectionTitle}>🎮 Pokemon Rendering</Text>
-          <Text style={styles.description}>
+        {/*   <Text style={styles.description}>
             Toggle to see server middleware in action. Watch console logs!
-          </Text>
+          </Text> */}
           
-          <View style={styles.toggleSection}>
+       {/*    <View style={styles.toggleSection}>
             <TouchableOpacity
               style={[styles.toggleButton, !useMiddleware && styles.activeToggle]}
               onPress={() => setUseMiddleware(false)}
@@ -167,7 +182,7 @@ export default function ViewSame() {
                 Server Action + Middleware
               </Text>
             </TouchableOpacity>
-          </View>
+          </View> */}
 
           <Suspense fallback={<Text style={styles.loadingText}>🐾 Loading Pokemon...</Text>}>
             {useMiddleware 
@@ -179,7 +194,7 @@ export default function ViewSame() {
       )}
 
       {/* Server Console Instructions */}
-      <View style={styles.instructionsSection}>
+  {/*     <View style={styles.instructionsSection}>
         <Text style={styles.sectionTitle}>📺 Server Middleware Logs</Text>
         <Text style={styles.instructionText}>
           🖥️ All middleware logs appear in your <Text style={styles.bold}>terminal/console</Text> where you're running the server.
@@ -192,8 +207,8 @@ export default function ViewSame() {
           <Text style={styles.exampleLog}>🚀 [MIDDLEWARE] GETCURRENTUSER - Starting</Text>
           <Text style={styles.exampleLog}>✅ [MIDDLEWARE] GETCURRENTUSER - SUCCESS ⚡ Duration: 23ms</Text>
         </View>
-      </View>
-    </View>
+      </View> */}
+    </ScrollView>
    </Layout>
   );
 }
@@ -201,7 +216,10 @@ export default function ViewSame() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  scrollContent: {
     padding: 16,
+    paddingBottom: 100, // Extra padding at bottom for tab bar
   },
   title: {
     fontSize: 20,
@@ -229,6 +247,24 @@ const styles = StyleSheet.create({
     color: '#666',
     fontStyle: 'italic',
     marginBottom: 8,
+  },
+  biometricSection: {
+    backgroundColor: '#fff3e0',
+    padding: 16,
+    borderRadius: 8,
+    marginBottom: 16,
+    borderWidth: 2,
+    borderColor: '#ff9800',
+  },
+  biometricButton: {
+    backgroundColor: '#ff9800',
+    padding: 12,
+    borderRadius: 6,
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  biometricSetupDemo: {
+    marginTop: 8,
   },
   middlewareSection: {
     backgroundColor: '#e8f5e8',

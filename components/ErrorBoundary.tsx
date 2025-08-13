@@ -44,7 +44,7 @@ export default class ErrorBoundary extends Component<Props, State> {
           </ThemedText>
           
           <ThemedText style={styles.message}>
-            The app encountered an error and couldn't continue.
+            The app encountered an error and couldn&apos;t continue.
           </ThemedText>
 
           {__DEV__ && this.state.error && (

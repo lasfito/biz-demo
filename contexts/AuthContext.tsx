@@ -16,7 +16,7 @@ interface AuthContextType {
   user: User | null;
   isLoading: boolean;
   isAuthenticated: boolean;
-  login: (email: string, password: string) => Promise<LoginResponse>;
+  login: (email: string, password: string, isBiometric?: boolean) => Promise<LoginResponse>;
   signup: (fullName: string, email: string, password: string, confirmPassword: string) => Promise<SignupResponse>;
   logout: () => Promise<void>;
   checkAuth: () => Promise<void>;
@@ -78,8 +78,40 @@ export function AuthProvider({ children }: AuthProviderProps) {
     }
   };
 
-  const login = async (email: string, password: string): Promise<LoginResponse> => {
+  const login = async (email: string, password: string, isBiometric?: boolean): Promise<LoginResponse> => {
     try {
+      if (isBiometric) {
+        /* console.log('AuthProvider: Biometric login attempt...'); */
+        
+        // For biometric login, we use stored credentials or create a session
+        // In a real app, you'd store encrypted credentials or use a refresh token
+        
+        // For demo purposes, we'll create a demo user session
+        const demoUser = {
+          id: 'demo-biometric-user',
+          fullName: 'Biometric User',
+          email: 'demo@example.com',
+          role: 'user'
+        };
+        
+        /* console.log('AuthProvider: Biometric login successful, creating session...'); */
+        setUser(demoUser);
+        setIsAuth(true);
+        
+        // Navigate to main app after successful login
+        setTimeout(() => {
+          /* console.log('AuthProvider: Navigating to logged-in route...'); */
+          router.replace('/(logged-in)');
+        }, 100);
+        
+        return {
+          success: true,
+          message: 'Biometric login successful',
+          user: demoUser,
+          token: 'biometric-demo-token'
+        };
+      }
+
       /* console.log('AuthProvider: Login attempt for:', email); */
       const result = await loginUser({ email, password });
       
